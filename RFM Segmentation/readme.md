@@ -1,0 +1,270 @@
+
+# RFM Segmentation
+
+RFM Segmentation is a powerful customer segmentation technique used in businesses, marketing and customer analytics. It helps in categorizing different customer groups based on their purchasing behavior.
+
+**RFM stands for:**
+- Recency (R): How recently a customer made purchase. A lower number indicates a more recent purchase.
+- Frequency (F): How often a customer make a purchase. A higher number inddicates a customer purchases frequently. 
+- Monetary Value (M): How much money a customer spends on purchases. It indicates how much financial value a customer brings to a business.
+
+## Why we should use RFM Segmentation?
+
+RFM segmentation helps businesses in personalize marketing efforts, improve customer retention, identify churn risks, and so on based the calculation of Recency, Frequency, and Monetary scores. The provided SQL script calculates these three factors for each customers and segments them into distinct behavioral categories, including 'Champions', 'Loyal Customers', 'Potential Loyalists', 'Promising Customers', 'Needs Attention', 'About to Sleep', and 'Other'.
+
+
+## Setting Up the Databse
+
+- Create a database named `RFM_SALES`.
+```sql
+CREATE DATABASE IF NOT EXISTS RFM_SALES;
+
+USE RFM_SALES;
+
+CREATE TABLE SALES_SAMPLE_DATA (
+    ORDERNUMBER INT(8),
+);
+```
+- Import wizard data
+
+## Analyzing the Dataset
+
+```sql
+SELECT * FROM SALES_SAMPLE_DATA LIMIT 5;
+```
+**OUTPUT**
+| ORDERNUMBER | QUANTITYORDERED | PRICEEACH | ORDERLINENUMBER | SALES   | ORDERDATE | STATUS  | QTR_ID | MONTH_ID | YEAR_ID | PRODUCTLINE | MSRP | PRODUCTCODE | CUSTOMERNAME          | PHONE       | ADDRESSLINE1            | ADDRESSLINE2 | CITY          | STATE | POSTALCODE | COUNTRY | TERRITORY | CONTACTLASTNAME | CONTACTFIRSTNAME | DEALSIZE |
+|-------------|------------------|-----------|------------------|---------|-----------|---------|--------|----------|---------|-------------|------|-------------|-----------------------|-------------|-------------------------|--------------|---------------|-------|------------|---------|-----------|-----------------|------------------|----------|
+| 10107       | 30.00            | 95.70     | 2                | 2871.00 | 24/2/03   | Shipped | 1      | 2        | 2003    | Motorcycles | 95   | S10_1678    | Land of Toys Inc.     | 2125557818  | 897 Long Airport Avenue |              | NYC           | NY    | 10022      | USA     | NA        | Yu              | Kwai             | Small    |
+| 10121       | 34.00            | 81.35     | 5                | 2765.90 | 7/5/03    | Shipped | 2      | 5        | 2003    | Motorcycles | 95   | S10_1678    | Reims Collectables    | 26.47.1555  | 59 rue de l'Abbaye     |              | Reims         |       | 51100      | France  | EMEA       | Henriot         | Paul             | Small    |
+| 10134       | 41.00            | 94.74     | 2                | 3884.34 | 1/7/03    | Shipped | 3      | 7        | 2003    | Motorcycles | 95   | S10_1678    | Lyon Souveniers       | +33 1 46 62 7555 | 27 rue du Colonel Pierre Avia |              | Paris         |       | 75508      | France  | EMEA       | Da Cunha        | Daniel           | Medium   |
+| 10145       | 45.00            | 83.26     | 6                | 3746.70 | 25/8/03   | Shipped | 3      | 8        | 2003    | Motorcycles | 95   | S10_1678    | Toys4GrownUps.com     | 6265557265  | 78934 Hillside Dr.     |              | Pasadena      | CA    | 90003      | USA     | NA        | Young           | Julie            | Medium   |
+| 10159       | 49.00            | 100.00    | 14               | 5205.27 | 10/10/03  | Shipped | 4      | 10       | 2003    | Motorcycles | 95   | S10_1678    | Corporate Gift Ideas Co. | 6505551386  | 7734 Strong St.        |              | San Francisco | CA    |            | USA     | NA        | Brown           | Julie            | Medium   |
+
+```sql
+SELECT COUNT(*) AS TOTAL_VALUES FROM SALES_SAMPLE_DATA;
+```
+
+**OUTPUT**
+| TOTAL_VALUES |
+|----------|
+| 2823     |
+
+## Checking Unique VALUES
+
+**Unique Years**
+```sql
+SELECT DISTINCT(YEAR_ID) FROM SALES_SAMPLE_DATA;
+```
+**OUTPUT**
+| year_id |
+|---------|
+| 2003    |
+| 2004    |
+| 2005    |
+
+**Unique Product Lines**
+```sql
+SELECT DISTINCT(PRODUCTLINE) FROM SALES_SAMPLE_DATA;
+```
+**OUTPUT**
+| PRODUCTLINE      |
+|------------------|
+| Motorcycles      |
+| Classic Cars     |
+| Trucks and Buses |
+| Vintage Cars     |
+| Planes           |
+| Ships            |
+| Trains           |
+
+**Unique Sales Status**
+```sql
+SELECT DISTINCT(status) AS SALES_STATUS FROM SALES_SAMPLE_DATA;
+```
+**OUTPUT**
+| SALES_STATUS     |
+|------------|
+| Shipped    |
+| Disputed   |
+| In Process |
+| Cancelled  |
+| On Hold    |
+| Resolved   |
+
+**Unique Countries**
+```sql
+SELECT DISTINCT(COUNTRY) FROM SALES_SAMPLE_DATA;
+```
+**OUTPUT**
+| COUNTRY     |
+|-------------|
+| USA         |
+| France      |
+| Norway      |
+| Australia   |
+| Finland     |
+| Austria     |
+| UK          |
+| Spain       |
+| Sweden      |
+| Singapore   |
+| Canada      |
+| Japan       |
+| Italy       |
+| Denmark     |
+| Belgium     |
+| Philippines |
+| Germany     |
+| Switzerland |
+| Ireland     |
+
+**Unique Territories**
+```sql
+SELECT DISTINCT(TERRITORY) from SALES_SAMPLE_DATA;
+```
+**OUTPUT**
+| TERRITORY |
+|-----------|
+| NA        |
+| EMEA      |
+| APAC      |
+| Japan     |
+
+## RFM Analysis
+
+**This SQL query calculates the RFM (Recency, Frequency, Monetary) values for each customer**
+```sql
+SELECT
+	CUSTOMERNAME,
+	MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y')) AS CUSTOMER_LAST_TRANSACTION_DATE,
+    DATEDIFF((SELECT MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y')) FROM SAMPLE_SALES_DATA), 
+    MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y'))) AS RECENCY_VALUE,
+    COUNT(DISTINCT ORDERNUMBER) AS FREQUENCY_VALUE,
+    SUM(QUANTITYORDERED) AS TOTAL_QTY_ORDERED,
+    ROUND(SUM(SALES),0) AS MONETARY_VALUE
+FROM SAMPLE_SALES_DATA
+GROUP BY CUSTOMERNAME;
+
+```
+**OUTPUT**
+| CUSTOMERNAME                | MonetaryValue | Frequency | Recency |
+|-----------------------------|---------------|-----------|---------|
+| Alpha Cognac                | 70488         | 3         | 64     |
+| Amica Models & Co.          | 94117         | 2         | 264    |
+| Anna's Decorations, Ltd     | 153996        | 4         | 83     |
+| Atelier graphique           | 24180         | 3         | 187    |
+| Australian Collectables, Ltd| 64591         | 3         | 22     |
+| ............................  | ........       | .....        | ....    |
+
+
+**The SQL script creates a view named RFM_SEGMENTATION that systematically computes the Recency, Frequency, and Monetary (RFM) scores for each customer and integrates them into a unified RFM category, enabling segmentation and analytical insights.**
+
+```sql
+CREATE VIEW RFM_SEGMENTATION AS
+WITH CLV AS  
+(SELECT
+	CUSTOMERNAME,
+	MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y')) AS CUSTOMER_LAST_TRANSACTION_DATE,
+    DATEDIFF((SELECT MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y')) FROM SAMPLE_SALES_DATA),
+	SUM(QUANTITYORDERED) AS TOTAL_QTY_ORDERED, 
+    MAX(STR_TO_DATE(ORDERDATE, '%d/%m/%y'))) AS RECENCY_VALUE,
+    COUNT(DISTINCT ORDERNUMBER) AS FREQUENCY_VALUE,
+    ROUND(SUM(SALES),0) AS MONETARY_VALUE
+FROM SAMPLE_SALES_DATA
+GROUP BY CUSTOMERNAME),
+
+RFM_SCORE AS (
+    (SELECT 
+	C.*,
+    NTILE(5) OVER(ORDER BY RECENCY_VALUE DESC) AS R_SCORE,
+    NTILE(5) OVER(ORDER BY FREQUENCY_VALUE ASC) AS F_SCORE,
+    NTILE(5) OVER(ORDER BY MONETARY_VALUE ASC) AS M_SCORE
+FROM CLV AS C),
+
+SELECT
+    R.CUSTOMERNAME,
+    (R.RFM_RECENCY_SCORE + R.RFM_FREQUENCY_SCORE + R.RFM_MONETARY_SCORE) AS TOTAL_RFM_SCORE,
+    CONCAT_WS('', R.RFM_RECENCY_SCORE, R.RFM_FREQUENCY_SCORE, R.R.RFM_MONETARY_SCORE) AS RFM_COMBINATION
+FROM RFM_SCORE AS R; 
+
+SELECT * FROM RFM_SEGMENTATION;
+```
+**OUTPUT**
+| CUSTOMERNAME            | TOTAL_RFM_SCORE | RFM_COMBINATION |
+|-------------------------|-----------------|--------------------------|
+| Boards & Toys Co.       | 6               | 321                      |
+| Atelier graphique       | 5               | 221                      |
+| Auto-Moto Classics Inc. | 7               | 331                      |
+| .....         | ...               | ...                      |
+
+```sql
+SELECT DISTINCT(RFM_COMBINATION) FROM RFM_SEGMENT ORDER BY 1;
+```
+**OUTPUT**
+| RFM_COMBINATION |
+|--------------------------|
+| 111                      |
+| 112                      |
+| 113                      |
+| 123                      |
+| 124                      |
+| 211                      |
+
+**This SQL code segment assigns a customer segment label based on their RFM category combination**
+```sql
+
+SELECT 
+    CUSTOMERNAME,
+    CASE
+        WHEN RFM_CATEGORY_COMBINATION IN (111, 112, 121, 123, 132, 211, 211, 212, 114, 141) THEN 'CHURNED CUSTOMER'
+        WHEN RFM_CATEGORY_COMBINATION IN (133, 134, 143, 244, 334, 343, 344, 144) THEN 'SLIPPING AWAY, CANNOT LOSE'
+        WHEN RFM_CATEGORY_COMBINATION IN (311, 411, 331) THEN 'NEW CUSTOMERS'
+        WHEN RFM_CATEGORY_COMBINATION IN (222, 231, 221,  223, 233, 322) THEN 'POTENTIAL CHURNERS'
+        WHEN RFM_CATEGORY_COMBINATION IN (323, 333,321, 341, 422, 332, 432) THEN 'ACTIVE'
+        WHEN RFM_CATEGORY_COMBINATION IN (433, 434, 443, 444) THEN 'LOYAL'
+    ELSE 'CANNOT BE DEFINED'
+    END AS CUSTOMER_SEGMENT
+
+FROM RFM_SEGMENT;
+```
+**OUTPUT**
+| CUSTOMERNAME            | CUSTOMER_SEGMENT   |
+|-------------------------|---------------------|
+| Boards & Toys Co.       | ACTIVE              |
+| Atelier graphique       | POTENTIAL CHURNERS |
+| Auto-Moto Classics Inc. | NEW CUSTOMERS       |
+| Microscale Inc.         | CHURNED CUSTOMER    |
+| .........           | ......            |
+**This SQL code utilizes a common table expression (CTE) named CTE1 to assign customer segments based on their RFM category combinations. It then counts the number of customers in each segment and presents the result.**
+```sql
+WITH CTE1 AS
+(SELECT 
+    CUSTOMERNAME,
+    CASE
+        WHEN RFM_CATEGORY_COMBINATION IN (111, 112, 121, 123, 132, 211, 211, 212, 114, 141) THEN 'CHURNED CUSTOMER'
+        WHEN RFM_CATEGORY_COMBINATION IN (133, 134, 143, 244, 334, 343, 344, 144) THEN 'SLIPPING AWAY, CANNOT LOSE'
+        WHEN RFM_CATEGORY_COMBINATION IN (311, 411, 331) THEN 'NEW CUSTOMERS'
+        WHEN RFM_CATEGORY_COMBINATION IN (222, 231, 221,  223, 233, 322) THEN 'POTENTIAL CHURNERS'
+        WHEN RFM_CATEGORY_COMBINATION IN (323, 333,321, 341, 422, 332, 432) THEN 'ACTIVE'
+        WHEN RFM_CATEGORY_COMBINATION IN (433, 434, 443, 444) THEN 'LOYAL'
+    ELSE 'CANNOT BE DEFINED'
+    END AS CUSTOMER_SEGMENTS
+FROM RFM_SEGMENT)
+
+SELECT 
+    CUSTOMER_SEGMENTS, count(*) as TOTAL_CUSTOMERS
+FROM CTE1
+GROUP BY 1
+ORDER BY 2 DESC;
+```
+-- OUTPUT --
+| CUSTOMER_SEGMENTS         | TOTAL_CUSTOMERS |
+|---------------------------|---------------------|
+| CHURNED CUSTOMER          | 20                  |
+| ACTIVE                    | 18                  |
+| CANNOT BE DEFINED         | 15                  |
+| LOYAL                     | 14                  |
+| POTENTIAL CHURNERS        | 13                  |
+| SLIPPING AWAY, CANNOT LOSE| 8                   |
+| NEW CUSTOMERS             | 4                   |
